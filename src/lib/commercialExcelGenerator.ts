@@ -1,4 +1,5 @@
 import type { Remision } from '../types';
+import { formatRemisionProductsText } from './commercialEmailTemplate';
 
 /**
  * Formatea un número como pesos colombianos sin decimales.
@@ -31,7 +32,7 @@ async function buildWorkbook(
   });
 
   // 1. Encabezado institucional
-  ws.mergeCells('A1:L1');
+  ws.mergeCells('A1:M1');
   const titleCell = ws.getCell('A1');
   titleCell.value = 'PROVEXPRESS SAS · GESTIÓN COMERCIAL DE REMISIONES ABIERTAS';
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -97,6 +98,7 @@ async function buildWorkbook(
     { key: 'total', title: 'Vr. Total', width: 16, align: 'right' },
     { key: 'order', title: 'Pedido', width: 14, align: 'left' },
     { key: 'quantity', title: 'Cantidad', width: 11, align: 'right' },
+    { key: 'products', title: 'Productos Asociados', width: 52, align: 'left' },
   ];
 
   const headerRow = ws.getRow(6);
@@ -150,6 +152,7 @@ async function buildWorkbook(
     row.getCell(10).value = r.total || 0;
     row.getCell(11).value = r.order || '';
     row.getCell(12).value = r.quantity || 0;
+    row.getCell(13).value = formatRemisionProductsText(r.products);
 
     // Formato numérico
     row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
@@ -173,9 +176,10 @@ async function buildWorkbook(
     row.getCell(11).alignment = { horizontal: 'left', vertical: 'middle' };
     row.getCell(12).numFmt = '#,##0';
     row.getCell(12).alignment = { horizontal: 'right', vertical: 'middle' };
+    row.getCell(13).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
 
     // Bordes y fondo
-    for (let c = 1; c <= 12; c++) {
+    for (let c = 1; c <= 13; c++) {
       const cell = row.getCell(c);
       cell.fill = {
         type: 'pattern',
@@ -224,7 +228,7 @@ async function buildWorkbook(
   totalRow.getCell(12).numFmt = '#,##0';
   totalRow.getCell(12).font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
 
-  for (let c = 1; c <= 12; c++) {
+  for (let c = 1; c <= 13; c++) {
     const cell = totalRow.getCell(c);
     cell.fill = {
       type: 'pattern',

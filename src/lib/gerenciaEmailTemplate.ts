@@ -6,7 +6,7 @@ import {
   resolveCommercialOrDirector,
 } from './commercialDirectory';
 import { LOGO_PROVEXPRESS_DATA_URI, AVATAR_MAN_DATA_URI, AVATAR_WOMAN_DATA_URI } from './commercialEmailAssets';
-import { formatCOP, formatNumber } from './commercialEmailTemplate';
+import { formatCOP, formatNumber, renderRemisionProductsHtml } from './commercialEmailTemplate';
 
 export interface GerenciaGroupSummary {
   grupo: number;
@@ -785,6 +785,7 @@ export function generateGerenciaEmailHtml(
               <div style="font-size: 10.5px; color: #1E3A8A; font-weight: 700; margin-top: 2px;">
                 Asesor: ${topMayorValor.executiveName || topMayorValor.employee || 'Comercial'} (${topMayorValor.directorName || 'Dirección'})
               </div>
+              ${renderRemisionProductsHtml(topMayorValor.products, 3)}
             </td>
             <td width="140" valign="middle" style="padding-right: 14px;">
               <div style="font-size: 15.5px; font-weight: 900; color: #15803D; font-family: 'Segoe UI', Arial, sans-serif;">
@@ -841,6 +842,7 @@ export function generateGerenciaEmailHtml(
               <div style="font-size: 10.5px; color: #1E3A8A; font-weight: 700; margin-top: 2px;">
                 Asesor: ${topMayorAntiguedad.executiveName || topMayorAntiguedad.employee || 'Comercial'} (${topMayorAntiguedad.directorName || 'Dirección'})
               </div>
+              ${renderRemisionProductsHtml(topMayorAntiguedad.products, 3)}
             </td>
             <td width="140" valign="middle" style="padding-right: 14px;">
               <div style="font-size: 15px; font-weight: 900; color: #1E3A8A; font-family: 'Segoe UI', Arial, sans-serif;">

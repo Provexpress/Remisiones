@@ -1,5 +1,6 @@
 import type { Remision } from '../types';
 import type { DirectorEmailSummary } from './directorEmailTemplate';
+import { formatRemisionProductsText } from './commercialEmailTemplate';
 
 /**
  * Construye el libro de trabajo Excel consolidado para el Director de Grupo.
@@ -205,7 +206,7 @@ async function buildDirectorWorkbook(summary: DirectorEmailSummary) {
   });
 
   // Título detalle
-  wsDetail.mergeCells('A1:L1');
+  wsDetail.mergeCells('A1:M1');
   const t2 = wsDetail.getCell('A1');
   t2.value = `PROVEXPRESS SAS · DETALLE DE REMISIONES ABIERTAS · GRUPO ${summary.directorGroup}`;
   t2.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -228,6 +229,7 @@ async function buildDirectorWorkbook(summary: DirectorEmailSummary) {
     'Días Abierta',
     'Rango Antigüedad',
     'N° Pedido',
+    'Productos Asociados',
   ];
 
   const headerRow2 = wsDetail.getRow(3);
@@ -286,8 +288,9 @@ async function buildDirectorWorkbook(summary: DirectorEmailSummary) {
     row.getCell(10).value = age;
     row.getCell(11).value = ageRange;
     row.getCell(12).value = r.order || '—';
+    row.getCell(13).value = formatRemisionProductsText(r.products);
 
-    for (let c = 1; c <= 12; c++) {
+    for (let c = 1; c <= 13; c++) {
       const cell = row.getCell(c);
       cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
@@ -325,7 +328,7 @@ async function buildDirectorWorkbook(summary: DirectorEmailSummary) {
   totalDetailRow.getCell(10).font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
   totalDetailRow.getCell(10).alignment = { horizontal: 'center', vertical: 'middle' };
 
-  for (let c = 1; c <= 12; c++) {
+  for (let c = 1; c <= 13; c++) {
     const cell = totalDetailRow.getCell(c);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
     cell.border = {
@@ -348,6 +351,7 @@ async function buildDirectorWorkbook(summary: DirectorEmailSummary) {
     { width: 14 }, // Días
     { width: 18 }, // Rango
     { width: 16 }, // Pedido
+    { width: 52 }, // Productos Asociados
   ];
 
   return wb;

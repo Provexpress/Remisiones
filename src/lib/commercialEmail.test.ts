@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { getCommercialInfo, getExecutiveEmailByName } from './commercialDirectory';
-import { buildCommercialEmailSummary, formatCOP, generateCommercialEmailHtml } from './commercialEmailTemplate';
+import {
+  buildCommercialEmailSummary,
+  formatCOP,
+  formatRemisionProductsText,
+  generateCommercialEmailHtml,
+} from './commercialEmailTemplate';
 import type { Remision } from '../types';
 
 describe('directorio comercial y emparejamiento', () => {
@@ -141,5 +146,26 @@ describe('generador de plantilla HTML corporativa de notificación', () => {
     const html = generateCommercialEmailHtml(summary);
     expect(html).toContain('cid:avatar_woman');
     expect(html).toContain('alt="Asesora Comercial"');
+  });
+
+  it('incluye el detalle de productos asociados en el correo HTML y formato de Excel', () => {
+    const remWithProducts: Remision[] = [
+      {
+        ...mockRemisiones[0],
+        products: [
+          { codigo: 'AD210832', descripcion: 'Cargador Original Asus 19V', cantidad: 2 },
+          { codigo: 'CB100', descripcion: 'Cable HDMI 2m', cantidad: 4 },
+        ],
+      },
+    ];
+    const summary = buildCommercialEmailSummary('Mario Reyes', remWithProducts, '2026-09-16');
+    const html = generateCommercialEmailHtml(summary);
+    expect(html).toContain('2 productos');
+    expect(html).toContain('Cargador Original Asus 19V');
+    expect(html).toContain('Cable HDMI 2m');
+    expect(html.toLowerCase()).not.toContain('cartera');
+
+    const text = formatRemisionProductsText(remWithProducts[0].products);
+    expect(text).toBe('2x Cargador Original Asus 19V (AD210832) | 4x Cable HDMI 2m (CB100)');
   });
 });

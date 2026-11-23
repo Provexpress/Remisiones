@@ -12,6 +12,13 @@ export interface FileMetadata {
   webUrl?: string;
 }
 
+export interface RemisionProduct {
+  codigo: string;
+  descripcion: string;
+  cantidad: number;
+  pedido?: string;
+}
+
 export interface Remision {
   id: string;
   stableKey: string;
@@ -36,6 +43,7 @@ export interface Remision {
   director: string;
   group: number | null;
   matchedGroup: boolean;
+  products?: RemisionProduct[];
 }
 
 export type AmountStatus =

@@ -1,4 +1,4 @@
-import type { Remision } from '../types';
+import type { Remision, RemisionProduct } from '../types';
 import { getCommercialInfo, resolveCommercialOrDirector, normalizeName, nameMatches } from './commercialDirectory';
 import { LOGO_PROVEXPRESS_DATA_URI, AVATAR_MAN_DATA_URI, AVATAR_WOMAN_DATA_URI } from './commercialEmailAssets';
 
@@ -26,6 +26,38 @@ export function formatCOP(amount: number): string {
 export function formatNumber(num: number): string {
   if (num == null || Number.isNaN(num)) return '0';
   return new Intl.NumberFormat('es-CO').format(Math.round(num));
+}
+
+function escapeHtml(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function formatRemisionProductsText(products?: RemisionProduct[]): string {
+  if (!Array.isArray(products) || products.length === 0) return '—';
+  return products
+    .map((p) => `${p.cantidad}x ${p.descripcion || 'Producto'}${p.codigo ? ` (${p.codigo})` : ''}`)
+    .join(' | ');
+}
+
+export function renderRemisionProductsHtml(products?: RemisionProduct[], maxItems = 3): string {
+  if (!Array.isArray(products) || products.length === 0) return '';
+  const visible = products.slice(0, maxItems);
+  const remaining = products.length - visible.length;
+  const itemsText = visible
+    .map((p) => `<strong>${p.cantidad}x</strong> ${escapeHtml(p.descripcion || p.codigo || 'Producto')}`)
+    .join(' &middot; ');
+  const extraText = remaining > 0 ? ` &middot; <em>+${remaining} m&aacute;s en Excel adjunto</em>` : '';
+  return `
+    <div style="margin-top: 4px; font-size: 10.5px; color: #475569; line-height: 1.35; font-family: 'Segoe UI', Arial, sans-serif;">
+      <span style="color: #4F46E5; font-weight: 700;">&#128230; ${products.length} ${products.length === 1 ? 'producto' : 'productos'}:</span>
+      ${itemsText}${extraText}
+    </div>
+  `;
 }
 
 export function buildCommercialEmailSummary(
@@ -211,6 +243,7 @@ export function generateCommercialEmailHtml(
             <span style="font-size: 12.5px; color: #334155; font-weight: 500;">
               ${r.company || 'Cliente'}
             </span>
+            ${renderRemisionProductsHtml(r.products, 3)}
           </td>
 
           <!-- Valor -->
@@ -570,6 +603,7 @@ export function generateCommercialEmailHtml(
               <div style="font-size: 11px; color: #475569; font-family: 'Segoe UI', Arial, sans-serif; max-width: 220px;">
                 ${topMayorValor.company || 'Cliente'}
               </div>
+              ${renderRemisionProductsHtml(topMayorValor.products, 3)}
             </td>
             <td width="130" valign="middle" style="padding-right: 14px;">
               <div style="font-size: 15px; font-weight: 900; color: #15803D; font-family: 'Segoe UI', Arial, sans-serif;">
@@ -623,6 +657,7 @@ export function generateCommercialEmailHtml(
               <div style="font-size: 11px; color: #475569; font-family: 'Segoe UI', Arial, sans-serif; max-width: 220px;">
                 ${topMayorAntiguedad.company || 'Cliente'}
               </div>
+              ${renderRemisionProductsHtml(topMayorAntiguedad.products, 3)}
             </td>
             <td width="130" valign="middle" style="padding-right: 14px;">
               <div style="font-size: 15px; font-weight: 900; color: #1E3A8A; font-family: 'Segoe UI', Arial, sans-serif;">

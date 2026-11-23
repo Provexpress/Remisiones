@@ -9,7 +9,7 @@ import {
   type DirectorInfo,
 } from './commercialDirectory';
 import { LOGO_PROVEXPRESS_DATA_URI, AVATAR_MAN_DATA_URI, AVATAR_WOMAN_DATA_URI } from './commercialEmailAssets';
-import { formatCOP, formatNumber } from './commercialEmailTemplate';
+import { formatCOP, formatNumber, renderRemisionProductsHtml } from './commercialEmailTemplate';
 
 export interface DirectorExecutiveSummary {
   name: string;
@@ -270,6 +270,7 @@ export function generateDirectorEmailHtml(
         </td>
         <td style="padding: 10px 14px; font-size: 11.5px; color: #475569; font-family: 'Segoe UI', Arial, sans-serif;">
           ${criticalDocInfo}
+          ${exec.criticalRemision ? renderRemisionProductsHtml(exec.criticalRemision.products, 2) : ''}
         </td>
         <td style="padding: 10px 12px; text-align: center;">
           ${statusBadge}
@@ -559,6 +560,7 @@ export function generateDirectorEmailHtml(
               <div style="font-size: 11px; color: #475569; font-family: 'Segoe UI', Arial, sans-serif; max-width: 250px;">
                 ${topMayorValor.company || 'Cliente'} ${topMayorValor.employee ? `· <em>${topMayorValor.employee}</em>` : ''}
               </div>
+              ${renderRemisionProductsHtml(topMayorValor.products, 3)}
             </td>
             <td width="130" valign="middle" style="padding-right: 14px;">
               <div style="font-size: 15px; font-weight: 900; color: #15803D; font-family: 'Segoe UI', Arial, sans-serif;">
@@ -612,6 +614,7 @@ export function generateDirectorEmailHtml(
               <div style="font-size: 11px; color: #475569; font-family: 'Segoe UI', Arial, sans-serif; max-width: 250px;">
                 ${topMayorAntiguedad.company || 'Cliente'} ${topMayorAntiguedad.employee ? `· <em>${topMayorAntiguedad.employee}</em>` : ''}
               </div>
+              ${renderRemisionProductsHtml(topMayorAntiguedad.products, 3)}
             </td>
             <td width="130" valign="middle" style="padding-right: 14px;">
               <div style="font-size: 15px; font-weight: 900; color: #1E3A8A; font-family: 'Segoe UI', Arial, sans-serif;">

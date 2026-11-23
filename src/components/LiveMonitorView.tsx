@@ -14,7 +14,7 @@ import {
   DollarSign,
   ChevronDown,
 } from 'lucide-react';
-import type { Remision, DailyPoint } from '../types';
+import type { Remision, RemisionProduct, DailyPoint } from '../types';
 import type { LiveProduct } from '../lib/remisionesApi';
 import { resolveCommercialOrDirector } from '../lib/commercialDirectory';
 import { formatCutoff } from '../lib/remisiones';
@@ -83,6 +83,18 @@ export interface LiveListItem {
   alert?: string;
   exitCutoff?: string;
   id?: string;
+  products?: RemisionProduct[];
+}
+
+function resolveRemisionProducts(
+  r: { document?: string; products?: RemisionProduct[] },
+  productsMap?: Map<number, LiveProduct[]>,
+): RemisionProduct[] {
+  const num = parseInt(String(r.document || '').replace(/\D/g, ''), 10);
+  const liveProds = !Number.isNaN(num) ? productsMap?.get(num) : undefined;
+  if (liveProds && liveProds.length > 0) return liveProds;
+  if (Array.isArray(r.products) && r.products.length > 0) return r.products;
+  return [];
 }
 
 export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
@@ -182,9 +194,8 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
   }, [activeTab, salientes, entrantes, records, selectedDirector, searchTerm]);
 
   const activeProducts = useMemo(() => {
-    if (!selectedProductRemision || !productsMap) return [];
-    const num = parseInt(selectedProductRemision.document.replace(/\D/g, ''), 10);
-    return productsMap.get(num) || [];
+    if (!selectedProductRemision) return [];
+    return resolveRemisionProducts(selectedProductRemision, productsMap);
   }, [selectedProductRemision, productsMap]);
 
   // Exportar listado a Excel
@@ -219,6 +230,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
         { header: 'Fecha Emisión', key: 'issuedAt', width: 16 },
         { header: 'Días', key: 'age', width: 12 },
         { header: 'Movimiento', key: 'tipo', width: 22 },
+        { header: 'Productos Asociados', key: 'productos', width: 52 },
       ];
 
       const headerRow = worksheet.getRow(1);
@@ -228,6 +240,10 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
       headerRow.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
 
       currentList.forEach((r, idx) => {
+        const prods = resolveRemisionProducts(r, productsMap);
+        const productosStr = prods.length > 0
+          ? prods.map((p) => `${p.cantidad}x ${p.descripcion}${p.codigo ? ` (${p.codigo})` : ''}`).join(' | ')
+          : '—';
         const row = worksheet.addRow({
           rank: idx + 1,
           document: r.document,
@@ -245,6 +261,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
               : activeTab === 'entrantes'
               ? 'ENTRÓ (NUEVA)'
               : 'EN ERP',
+          productos: productosStr,
         });
         row.height = 20;
         row.font = { name: 'Segoe UI', size: 9.5 };
@@ -881,8 +898,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 </tr>
               ) : (
                 currentList.map((r, i) => {
-                  const num = parseInt(r.document.replace(/\D/g, ''), 10);
-                  const prods = productsMap?.get(num) || [];
+                  const prods = resolveRemisionProducts(r, productsMap);
 
                   return (
                     <tr

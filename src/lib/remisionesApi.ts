@@ -226,6 +226,15 @@ export async function fetchLiveRemisionesFromErp(): Promise<{
 
     const id = `ERP-LIVE-${cutoff}-${idx + 1}-${document || order}`;
     const stableKey = makeStableKey(nit, document, order, id);
+    const remNum = num != null ? num : parseInt(document.replace(/\D/g, ''), 10);
+    const rawProds = !Number.isNaN(remNum) ? productsMap.get(remNum) : undefined;
+    const products = rawProds && rawProds.length > 0
+      ? rawProds.map((p) => ({
+          codigo: p.codigo,
+          descripcion: p.descripcion,
+          cantidad: p.cantidad,
+        }))
+      : undefined;
 
     records.push({
       id,
@@ -251,6 +260,7 @@ export async function fetchLiveRemisionesFromErp(): Promise<{
       director,
       group: groupNum,
       matchedGroup: groupNum != null,
+      ...(products ? { products } : {}),
     });
   }
 
@@ -557,6 +567,7 @@ export async function buildWorkbookFromSupabase(): Promise<ParsedWorkbook> {
         director,
         group: groupNum,
         matchedGroup: groupNum != null,
+        ...(Array.isArray(r.products) && r.products.length > 0 ? { products: r.products } : {}),
       });
     }
   }

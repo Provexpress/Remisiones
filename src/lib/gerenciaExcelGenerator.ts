@@ -1,6 +1,7 @@
 import type { Remision } from '../types';
 import type { GerenciaEmailSummary } from './gerenciaEmailTemplate';
 import { ESTRUCTURA_COMERCIAL_2026, LISTA_DIRECTORES, normalizeName } from './commercialDirectory';
+import { formatRemisionProductsText } from './commercialEmailTemplate';
 
 /**
  * Construye el libro de trabajo Excel maestro para Dirección y Gerencia Comercial.
@@ -468,7 +469,7 @@ async function buildGerenciaWorkbook(summary: GerenciaEmailSummary) {
     views: [{ state: 'frozen', ySplit: 5 }],
   });
 
-  wsDetail.mergeCells('A1:N1');
+  wsDetail.mergeCells('A1:O1');
   const t3 = wsDetail.getCell('A1');
   t3.value = 'PROVEXPRESS SAS · DETALLE COMPLETO DE REMISIONES ABIERTAS · TODA LA COMPAÑÍA';
   t3.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -495,6 +496,7 @@ async function buildGerenciaWorkbook(summary: GerenciaEmailSummary) {
     'Vr. IVA',
     'Vr. Total',
     'Pedido',
+    'Productos Asociados',
   ];
 
   const headerRow3 = wsDetail.getRow(5);
@@ -555,8 +557,9 @@ async function buildGerenciaWorkbook(summary: GerenciaEmailSummary) {
     row.getCell(13).numFmt = '"$"#,##0';
     row.getCell(13).font = { bold: true, color: { argb: 'FF15803D' } };
     row.getCell(14).value = r.order || '';
+    row.getCell(15).value = formatRemisionProductsText(r.products);
 
-    for (let col = 1; col <= 14; col++) {
+    for (let col = 1; col <= 15; col++) {
       const cell = row.getCell(col);
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
       cell.alignment = {
@@ -585,7 +588,7 @@ async function buildGerenciaWorkbook(summary: GerenciaEmailSummary) {
   totalDetailRow.getCell(13).value = summary.totalValue;
   totalDetailRow.getCell(13).numFmt = '"$"#,##0';
 
-  for (let col = 1; col <= 14; col++) {
+  for (let col = 1; col <= 15; col++) {
     const cell = totalDetailRow.getCell(col);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
     cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
@@ -614,6 +617,7 @@ async function buildGerenciaWorkbook(summary: GerenciaEmailSummary) {
     { width: 14 }, // IVA
     { width: 18 }, // Total
     { width: 14 }, // Pedido
+    { width: 52 }, // Productos Asociados
   ];
 
   return wb;
