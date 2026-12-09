@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildGerenciaEmailSummary, generateGerenciaEmailHtml } from './gerenciaEmailTemplate';
 import { generateGerenciaExcelBase64 } from './gerenciaExcelGenerator';
+import { LISTA_GERENCIA } from './commercialDirectory';
 import type { Remision } from '../types';
 
 describe('Sistema de Notificación para Dirección y Gerencia Comercial', () => {
@@ -140,4 +141,11 @@ describe('Sistema de Notificación para Dirección y Gerencia Comercial', () => 
     expect(result.base64).toBeTruthy();
     expect(typeof result.base64).toBe('string');
   }, 30_000);
+
+  it('incluye a jefe.operaciones y asis.facturacion en la lista de envíos de Gerencia', () => {
+    const emails = LISTA_GERENCIA.map((g) => g.email.toLowerCase());
+    expect(emails).toContain('jefe.operaciones@provexpress.com.co');
+    expect(emails).toContain('asis.facturacion@provexpress.com.co');
+    expect(emails).toContain('especialista.preventa@provexpress.com.co');
+  });
 });

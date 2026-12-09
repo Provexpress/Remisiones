@@ -588,7 +588,12 @@ export const EmailNotificationModal: React.FC<Props> = ({
               <span className="dispatch-card-badge purple">Maestro Corporativo</span>
             </div>
             <div className="dispatch-card-body">
-              <p>Rafael Novoa, Juan Novoa, Cuentas Estratégicas</p>
+              <p>
+                {gerenciaList
+                  .filter((g) => g.email !== 'especialista.preventa@provexpress.com.co')
+                  .map((g) => g.nombre)
+                  .join(', ')}
+              </p>
               <div className="dispatch-card-stat">
                 + Copia a Especialista Preventa
               </div>
