@@ -130,7 +130,7 @@ function App() {
     setPhase('ready');
   };
 
-  const loadFromSupabase = async () => {
+  const loadFromSupabase = async (activeProfile?: UserProfile) => {
     setError('');
     setPhase('loading');
     setLoadingMessage('Cargando cortes y tablero en tiempo real…');
@@ -164,7 +164,7 @@ function App() {
       }
     } catch (err) {
       console.warn('Supabase no disponible, intentando SharePoint como respaldo:', err);
-      void loadRemote();
+      void loadRemote(activeProfile || user || undefined);
     }
   };
 
@@ -192,7 +192,7 @@ function App() {
     try {
       const activeProfile = await signIn();
       setUser(activeProfile);
-      await loadFromSupabase();
+      await loadFromSupabase(activeProfile);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'No fue posible iniciar sesión con Microsoft.';
       setError(message);
@@ -207,12 +207,10 @@ function App() {
         const profile = await getExistingProfile();
         if (mounted && profile) {
           setUser(profile);
+          void loadFromSupabase(profile);
         }
       } catch {
-        // Sesión de Microsoft opcional al inicio
-      }
-      if (mounted) {
-        void loadFromSupabase();
+        // Sin sesión previa: permanecer en pantalla de inicio de Microsoft 365
       }
     };
     void initialize();
@@ -243,6 +241,10 @@ function App() {
 
   const refresh = async () => {
     if (source === 'supabase') {
+      if (!user) {
+        await handleMicrosoftSignIn();
+        return;
+      }
       setPhase('loading');
       setLoadingMessage('Sincronizando con ERP en vivo y Supabase…');
       try {
@@ -250,7 +252,7 @@ function App() {
       } catch (syncErr) {
         console.warn('Error sincronizando con ERP en vivo, recargando Supabase:', syncErr);
       }
-      await loadFromSupabase();
+      await loadFromSupabase(user);
     }
     else if (source === 'sharepoint') await loadRemote(user || undefined);
     else fileInput.current?.click();
@@ -277,7 +279,7 @@ function App() {
       {(phase === 'welcome' || phase === 'error') && (
         <WelcomeScreen
           error={error}
-          onMicrosoft={() => void loadRemote()}
+          onMicrosoft={() => void handleMicrosoftSignIn()}
           onLocal={() => fileInput.current?.click()}
         />
       )}
@@ -321,7 +323,7 @@ function WelcomeScreen({
         {error && (
           <div className="welcome-error" role="alert">
             <TriangleAlert size={19} />
-            <div><strong>No pudimos abrir el archivo</strong><span>{error}</span></div>
+            <div><strong>No pudimos completar el acceso</strong><span>{error}</span></div>
           </div>
         )}
         <div className="welcome-actions">
@@ -333,8 +335,8 @@ function WelcomeScreen({
           </button>
         </div>
         <div className="trust-row">
-          <span><CheckCircle2 size={16} /> Acceso con cuenta Provexpress</span>
-          <span><Cloud size={16} /> Lectura directa desde SharePoint</span>
+          <span><CheckCircle2 size={16} /> Acceso obligatorio con cuenta Provexpress</span>
+          <span><Cloud size={16} /> Tablero en tiempo real y SharePoint</span>
         </div>
       </section>
       <aside className="welcome-visual" aria-label="Resumen del portal">
@@ -523,7 +525,7 @@ function Dashboard({
     [activeEmail, rawDirectors, rawEmployees],
   );
 
-  const isRealAdmin = !user || realAccess.role === 'admin' || source === 'local';
+  const isRealAdmin = source === 'local' || (Boolean(user?.email) && realAccess.role === 'admin');
 
   // Permiso exclusivo para el módulo de notificaciones comerciales por correo.
   // Restringido estrictamente a: especialista.preventa@provexpress.com.co y c.estrategica@provexpress.com.co.
@@ -533,7 +535,7 @@ function Dashboard({
       if (simulatedEmail !== null && !canSendNotifications(simulatedEmail)) return false;
       return true;
     }
-    if (source === 'local' || source === 'supabase') {
+    if (source === 'local') {
       if (simulatedEmail !== null) return canSendNotifications(simulatedEmail);
       return true;
     }
