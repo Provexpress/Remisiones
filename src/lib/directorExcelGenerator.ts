@@ -1,6 +1,7 @@
 import type { Remision } from '../types';
 import type { DirectorEmailSummary } from './directorEmailTemplate';
 import { formatRemisionProductsText } from './commercialEmailTemplate';
+import { excelBufferToBase64 } from './commercialExcelGenerator';
 
 /**
  * Construye el libro de trabajo Excel consolidado para el Director de Grupo.
@@ -9,7 +10,8 @@ import { formatRemisionProductsText } from './commercialEmailTemplate';
  * - Hoja 2: Detalle Completo de Remisiones del Grupo
  */
 async function buildDirectorWorkbook(summary: DirectorEmailSummary) {
-  const { default: ExcelJSRuntime } = await import('exceljs');
+  const mod = await import('exceljs');
+  const ExcelJSRuntime = (mod as any).default || mod;
   const wb = new ExcelJSRuntime.Workbook();
   wb.creator = 'Provexpress SAS - Sistema de Gestión de Remisiones';
   wb.created = new Date();
@@ -366,11 +368,7 @@ export async function generateDirectorExcelBase64(summary: DirectorEmailSummary)
 }> {
   const wb = await buildDirectorWorkbook(summary);
   const buffer = await wb.xlsx.writeBuffer();
-
-  const binary = Array.from(new Uint8Array(buffer))
-    .map((b) => String.fromCharCode(b))
-    .join('');
-  const base64 = btoa(binary);
+  const base64 = excelBufferToBase64(buffer);
 
   const cleanName = summary.directorName.replace(/\s+/g, '_');
   const filename = `Remisiones_Consolidado_Grupo_${summary.directorGroup}_${cleanName}_${summary.cutoffDate || 'Corte'}.xlsx`;

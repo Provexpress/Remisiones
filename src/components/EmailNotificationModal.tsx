@@ -91,6 +91,30 @@ export const EmailNotificationModal: React.FC<Props> = ({
     }
   }, [logs]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    import('exceljs')
+      .then((mod) => {
+        const runtime = (mod as any).default || mod;
+        if (active && !runtime?.Workbook) {
+          setAlertMessage({
+            type: 'error',
+            text: 'No se pudo inicializar el motor ExcelJS. Recarga la página (Ctrl + F5) antes de enviar correos.',
+          });
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setAlertMessage({
+            type: 'error',
+            text: `La pestaña tiene una versión desactualizada y falló al cargar el módulo Excel (${err?.message || 'Chunk 404'}). Pulsa Ctrl + F5 para recargar antes de enviar.`,
+          });
+        }
+      });
+    return () => { active = false; };
+  }, [isOpen]);
+
   // Cálculo de estadísticas y destinatarios del corte actual
   const {
     commercialList,
@@ -181,13 +205,12 @@ export const EmailNotificationModal: React.FC<Props> = ({
         email: targetEmail,
       });
 
-      let excelAttachment;
-      try {
-        const { filename, base64 } = await generateGerenciaExcelBase64(testGerencia);
-        excelAttachment = { filename, base64 };
-      } catch (e) {
-        console.warn('Error generando Excel de prueba:', e);
+      const { filename, base64 } = await generateGerenciaExcelBase64(testGerencia);
+      if (!base64) {
+        throw new Error('El libro Excel de prueba se generó vacío.');
       }
+      const excelAttachment = { filename, base64 };
+      const excelKb = Math.max(1, Math.round((base64.length * 3) / 4 / 1024));
 
       const res = await sendMailViaGraph(token, {
         toEmail: targetEmail,
@@ -208,7 +231,7 @@ export const EmailNotificationModal: React.FC<Props> = ({
         recipientEmail: targetEmail,
         recipientName: 'Especialista Preventa',
         role: 'Prueba',
-        detail: `Prueba de correo gerencial recibida (${formatCutoff(cutoffDate)})`,
+        detail: `Prueba gerencial (${formatCutoff(cutoffDate)}) · Excel adjunto (${excelKb} KB)`,
         error: res.error,
       };
 
@@ -272,7 +295,8 @@ export const EmailNotificationModal: React.FC<Props> = ({
         for (const c of commercialList) {
           const summary = buildCommercialEmailSummary(c.sisName, records, cutoffDate, c.records);
 
-          let excelAttachment;
+          let excelAttachment: { filename: string; base64: string } | undefined;
+          let excelError: string | undefined;
           try {
             const excelBase64 = await generateCommercialExcelBase64(c.name, cutoffDate, summary.allRemisiones);
             const cleanName = c.name.replace(/\s+/g, '_');
@@ -280,10 +304,31 @@ export const EmailNotificationModal: React.FC<Props> = ({
               filename: `Remisiones_Abiertas_${cleanName}_${cutoffDate}.xlsx`,
               base64: excelBase64,
             };
-          } catch (e) {
-            console.warn(`No se pudo adjuntar Excel a comercial ${c.name}:`, e);
+          } catch (e: any) {
+            excelError = e?.message || 'Error generando el Excel del comercial';
           }
 
+          if (!excelAttachment?.base64) {
+            processed++;
+            setProgress({ current: processed, total: totalCalculated });
+            setLogs((prev) => [
+              ...prev,
+              {
+                id: `comm-${c.email}-${Date.now()}`,
+                time: new Date().toLocaleTimeString('es-CO', { hour12: false }),
+                httpStatus: 0,
+                success: false,
+                recipientEmail: c.email,
+                recipientName: c.name,
+                role: 'Comercial',
+                detail: 'Envío cancelado: no se pudo generar el Excel adjunto',
+                error: excelError || 'Excel vacío',
+              },
+            ]);
+            continue;
+          }
+
+          const excelKb = Math.max(1, Math.round((excelAttachment.base64.length * 3) / 4 / 1024));
           const res = await sendMailViaGraph(token, {
             toEmail: c.email,
             toName: c.name,
@@ -306,7 +351,7 @@ export const EmailNotificationModal: React.FC<Props> = ({
             recipientEmail: c.email,
             recipientName: c.name,
             role: 'Comercial',
-            detail: `${summary.totalCount} remisiones (${formatCOP(summary.totalValue)}) · Excel adjunto`,
+            detail: `${summary.totalCount} remisiones (${formatCOP(summary.totalValue)}) · Excel adjunto (${excelKb} KB)`,
             error: res.error,
           };
           setLogs((prev) => [...prev, logItem]);
@@ -322,14 +367,36 @@ export const EmailNotificationModal: React.FC<Props> = ({
           if (!dir.email) continue;
           const summary = buildDirectorEmailSummary(dir.grupo, records, cutoffDate);
 
-          let excelAttachment;
+          let excelAttachment: { filename: string; base64: string } | undefined;
+          let excelError: string | undefined;
           try {
             const { filename, base64 } = await generateDirectorExcelBase64(summary);
             excelAttachment = { filename, base64 };
-          } catch (e) {
-            console.warn(`No se pudo adjuntar Excel a director ${dir.nombre}:`, e);
+          } catch (e: any) {
+            excelError = e?.message || 'Error generando el Excel del director';
           }
 
+          if (!excelAttachment?.base64) {
+            processed++;
+            setProgress({ current: processed, total: totalCalculated });
+            setLogs((prev) => [
+              ...prev,
+              {
+                id: `dir-${dir.email}-${Date.now()}`,
+                time: new Date().toLocaleTimeString('es-CO', { hour12: false }),
+                httpStatus: 0,
+                success: false,
+                recipientEmail: dir.email,
+                recipientName: dir.nombre,
+                role: 'Director',
+                detail: `Grupo ${dir.grupo} · Envío cancelado: falló el Excel adjunto`,
+                error: excelError || 'Excel vacío',
+              },
+            ]);
+            continue;
+          }
+
+          const excelKb = Math.max(1, Math.round((excelAttachment.base64.length * 3) / 4 / 1024));
           const res = await sendMailViaGraph(token, {
             toEmail: dir.email,
             toName: dir.nombre,
@@ -352,7 +419,7 @@ export const EmailNotificationModal: React.FC<Props> = ({
             recipientEmail: dir.email,
             recipientName: dir.nombre,
             role: 'Director',
-            detail: `Grupo ${dir.grupo} (${dir.carpeta}) · ${summary.totalCount} remisiones (${formatCOP(summary.totalValue)})`,
+            detail: `Grupo ${dir.grupo} (${dir.carpeta}) · ${summary.totalCount} remisiones (${formatCOP(summary.totalValue)}) · Excel (${excelKb} KB)`,
             error: res.error,
           };
           setLogs((prev) => [...prev, logItem]);
@@ -374,14 +441,36 @@ export const EmailNotificationModal: React.FC<Props> = ({
             genero: g.genero,
           });
 
-          let excelAttachment;
+          let excelAttachment: { filename: string; base64: string } | undefined;
+          let excelError: string | undefined;
           try {
             const { filename, base64 } = await generateGerenciaExcelBase64(summary);
             excelAttachment = { filename, base64 };
-          } catch (e) {
-            console.warn(`No se pudo adjuntar Excel maestro a gerencia ${g.nombre}:`, e);
+          } catch (e: any) {
+            excelError = e?.message || 'Error generando el Excel maestro de gerencia';
           }
 
+          if (!excelAttachment?.base64) {
+            processed++;
+            setProgress({ current: processed, total: totalCalculated });
+            setLogs((prev) => [
+              ...prev,
+              {
+                id: `ger-${g.email}-${Date.now()}`,
+                time: new Date().toLocaleTimeString('es-CO', { hour12: false }),
+                httpStatus: 0,
+                success: false,
+                recipientEmail: g.email,
+                recipientName: g.nombre,
+                role: isEspecialista ? 'Copia Validez' : 'Gerencia',
+                detail: 'Envío cancelado: no se pudo generar el Libro Maestro Excel',
+                error: excelError || 'Excel vacío',
+              },
+            ]);
+            continue;
+          }
+
+          const excelKb = Math.max(1, Math.round((excelAttachment.base64.length * 3) / 4 / 1024));
           const subject = isEspecialista
             ? `📊 Consolidado General de Gestión Comercial · Dirección & Gerencia · Especialista Preventa (Copia de Validez) · Corte ${formatCutoff(cutoffDate)}`
             : `📊 Consolidado General de Gestión Comercial · Dirección & Gerencia · ${g.nombre} · Corte ${formatCutoff(cutoffDate)}`;
@@ -408,7 +497,7 @@ export const EmailNotificationModal: React.FC<Props> = ({
             recipientEmail: g.email,
             recipientName: g.nombre,
             role: isEspecialista ? 'Copia Validez' : 'Gerencia',
-            detail: `${isEspecialista ? 'Copia de Auditoría Especialista · ' : ''}Libro Maestro 3 Hojas (${formatCOP(summary.totalValue)})`,
+            detail: `${isEspecialista ? 'Copia de Auditoría Especialista · ' : ''}Libro Maestro 3 Hojas (${formatCOP(summary.totalValue)}) · Excel (${excelKb} KB)`,
             error: res.error,
           };
           setLogs((prev) => [...prev, logItem]);

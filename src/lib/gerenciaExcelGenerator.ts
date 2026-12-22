@@ -2,6 +2,7 @@ import type { Remision } from '../types';
 import type { GerenciaEmailSummary } from './gerenciaEmailTemplate';
 import { ESTRUCTURA_COMERCIAL_2026, LISTA_DIRECTORES, normalizeName } from './commercialDirectory';
 import { formatRemisionProductsText } from './commercialEmailTemplate';
+import { excelBufferToBase64 } from './commercialExcelGenerator';
 
 /**
  * Construye el libro de trabajo Excel maestro para Dirección y Gerencia Comercial.
@@ -11,7 +12,8 @@ import { formatRemisionProductsText } from './commercialEmailTemplate';
  * - Hoja 3: Detalle General de Remisiones de toda la compañía
  */
 async function buildGerenciaWorkbook(summary: GerenciaEmailSummary) {
-  const { default: ExcelJSRuntime } = await import('exceljs');
+  const mod = await import('exceljs');
+  const ExcelJSRuntime = (mod as any).default || mod;
   const wb = new ExcelJSRuntime.Workbook();
   wb.creator = 'Provexpress SAS - Sistema de Gestión de Remisiones';
   wb.created = new Date();
@@ -632,11 +634,7 @@ export async function generateGerenciaExcelBase64(summary: GerenciaEmailSummary)
 }> {
   const wb = await buildGerenciaWorkbook(summary);
   const buffer = await wb.xlsx.writeBuffer();
-
-  const binary = Array.from(new Uint8Array(buffer))
-    .map((b) => String.fromCharCode(b))
-    .join('');
-  const base64 = btoa(binary);
+  const base64 = excelBufferToBase64(buffer);
 
   const filename = `Remisiones_Consolidado_General_Gerencia_${summary.cutoffDate || 'Corte'}.xlsx`;
 

@@ -21,7 +21,8 @@ async function buildWorkbook(
   cutoffDate: string,
   remisiones: Remision[],
 ) {
-  const { default: ExcelJSRuntime } = await import('exceljs');
+  const mod = await import('exceljs');
+  const ExcelJSRuntime = (mod as any).default || mod;
   const wb = new ExcelJSRuntime.Workbook();
   wb.creator = 'Provexpress SAS - Sistema de Gestión de Remisiones';
   wb.created = new Date();
@@ -257,6 +258,33 @@ export async function generateCommercialExcelBuffer(
 }
 
 /**
+ * Convierte un ArrayBuffer/Uint8Array binario de ExcelJS a Base64 de forma segura
+ * tanto en navegadores (btoa por bloques) como en Node.js (Buffer).
+ */
+export function excelBufferToBase64(buffer: ArrayBuffer | Uint8Array): string {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  let base64 = '';
+  if (typeof btoa === 'function') {
+    const chunkSize = 0x8000;
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, i + chunkSize);
+      chunks.push(String.fromCharCode(...slice));
+    }
+    base64 = btoa(chunks.join(''));
+  } else {
+    const globalBuf = (globalThis as any).Buffer;
+    if (globalBuf) {
+      base64 = globalBuf.from(bytes).toString('base64');
+    }
+  }
+  if (!base64) {
+    throw new Error('No fue posible codificar el archivo Excel en base64.');
+  }
+  return base64;
+}
+
+/**
  * Genera el archivo Excel en formato base64 listo para adjuntar a correos de Microsoft Graph.
  */
 export async function generateCommercialExcelBase64(
@@ -265,20 +293,7 @@ export async function generateCommercialExcelBase64(
   remisiones: Remision[],
 ): Promise<string> {
   const buffer = await generateCommercialExcelBuffer(commercialName, cutoffDate, remisiones);
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  const len = bytes.byteLength;
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  if (typeof btoa === 'function') {
-    return btoa(binary);
-  }
-  const globalBuf = (globalThis as any).Buffer;
-  if (globalBuf) {
-    return globalBuf.from(buffer).toString('base64');
-  }
-  return '';
+  return excelBufferToBase64(buffer);
 }
 
 /**

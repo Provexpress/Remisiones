@@ -77,7 +77,7 @@ export async function sendMailViaGraph(
     });
   }
 
-  if (payload.excelAttachment) {
+  if (payload.excelAttachment && payload.excelAttachment.base64) {
     attachments.push({
       '@odata.type': '#microsoft.graph.fileAttachment',
       name: payload.excelAttachment.filename,
