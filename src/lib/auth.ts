@@ -29,6 +29,18 @@ const config: Configuration = {
 const app = new PublicClientApplication(config);
 let initialization: Promise<void> | null = null;
 
+function isPopupBlockedError(err: unknown): boolean {
+  const code = String((err as any)?.errorCode || (err as any)?.code || '');
+  const msg = String((err as any)?.message || err || '').toLowerCase();
+  return (
+    code === 'popup_window_error' ||
+    code === 'empty_window_error' ||
+    msg.includes('popup_window_error') ||
+    msg.includes('error opening popup') ||
+    msg.includes('popup') && msg.includes('block')
+  );
+}
+
 function initialize(): Promise<void> {
   if (!clientId || !tenantId) {
     return Promise.reject(new Error('Falta configurar VITE_AZURE_CLIENT_ID o VITE_AZURE_TENANT_ID.'));
@@ -44,6 +56,10 @@ function initialize(): Promise<void> {
   return initialization;
 }
 
+if (typeof window !== 'undefined' && clientId && tenantId) {
+  void initialize().catch(() => undefined);
+}
+
 async function accountFromLogin(): Promise<AccountInfo> {
   await initialize();
   const existing = app.getActiveAccount() || app.getAllAccounts()[0];
@@ -51,17 +67,34 @@ async function accountFromLogin(): Promise<AccountInfo> {
     app.setActiveAccount(existing);
     return existing;
   }
-  const result = await app.loginPopup({ scopes, prompt: 'select_account' });
-  if (!result.account) throw new Error('Microsoft 365 no devolvió una cuenta válida.');
-  app.setActiveAccount(result.account);
-  return result.account;
+  try {
+    const result = await app.loginPopup({ scopes, prompt: 'select_account' });
+    if (!result.account) throw new Error('Microsoft 365 no devolvió una cuenta válida.');
+    app.setActiveAccount(result.account);
+    return result.account;
+  } catch (err) {
+    if (isPopupBlockedError(err)) {
+      await app.loginRedirect({ scopes, prompt: 'select_account' });
+      // Esperar mientras el navegador redirige a Microsoft 365
+      return new Promise<AccountInfo>(() => undefined);
+    }
+    throw err;
+  }
 }
 
 async function acquireToken(account: AccountInfo): Promise<AuthenticationResult> {
   try {
     return await app.acquireTokenSilent({ scopes, account });
   } catch {
-    return app.acquireTokenPopup({ scopes, account });
+    try {
+      return await app.acquireTokenPopup({ scopes, account });
+    } catch (err) {
+      if (isPopupBlockedError(err)) {
+        await app.acquireTokenRedirect({ scopes, account });
+        return new Promise<AuthenticationResult>(() => undefined);
+      }
+      throw err;
+    }
   }
 }
 
@@ -152,8 +185,16 @@ export async function acquireMailToken(): Promise<string> {
     const res = await app.acquireTokenSilent({ scopes: mailScopes, account });
     return res.accessToken;
   } catch {
-    const res = await app.acquireTokenPopup({ scopes: mailScopes, account });
-    return res.accessToken;
+    try {
+      const res = await app.acquireTokenPopup({ scopes: mailScopes, account });
+      return res.accessToken;
+    } catch (err) {
+      if (isPopupBlockedError(err)) {
+        await app.acquireTokenRedirect({ scopes: mailScopes, account });
+        return new Promise<string>(() => undefined);
+      }
+      throw err;
+    }
   }
 }
 
